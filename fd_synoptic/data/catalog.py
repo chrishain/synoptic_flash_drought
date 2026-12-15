@@ -15,6 +15,7 @@ from typing import Iterable
 import xarray as xr
 
 from fd_synoptic.config import get_config
+from fd_synoptic.data import forecast_layout
 from fd_synoptic.data.io import normalize
 
 
@@ -97,15 +98,48 @@ def open_variable(product: str, var: str, years: Iterable[int] | None = None,
     else:
         file_months = months if period == "month" else None
         paths = files(product, var, years, file_months, cfg=cfg)
-    ds = xr.open_mfdataset([str(p) for p in paths], combine="by_coords", chunks=chunks or {},
-                           data_vars="minimal", coords="minimal", compat="override")
-    ds = normalize(ds, cfg)
-    if var not in ds:
-        names = [v for v in ds.data_vars]
-        if len(names) != 1:
-            raise KeyError(f"{var!r} not in files; variables present: {names}")
-        ds = ds.rename({names[0]: var})
-    da = ds[var]
+    da = open_files(paths, var, chunks=chunks, cfg=cfg)
     if months is not None and period == "year":
         da = da.sel(time=da.time.dt.month.isin(list(months)))
+    return da
+
+
+def _pick(ds: xr.Dataset, var: str, path) -> xr.DataArray:
+    """The data variable for ``var``: by name, case-insensitively, or the only gridded one."""
+    if var in ds:
+        return ds[var]
+    lower = {str(k).lower(): k for k in ds.data_vars}
+    if var.lower() in lower:
+        return ds[lower[var.lower()]].rename(var)
+    gridded = [k for k, v in ds.data_vars.items() if "lat" in v.dims and "lon" in v.dims]
+    if len(gridded) != 1:
+        raise KeyError(f"{var!r} not in {path}; variables present: {list(ds.data_vars)}")
+    return ds[gridded[0]].rename(var)
+
+
+def open_files(paths: Iterable[Path], var: str, chunks: dict | None = None,
+               cfg=None) -> xr.DataArray:
+    """Open files of one variable, each normalized on its own, and join them along time.
+
+    Each file may be in the usual layout or in forecast layout (NCAR RDA, see
+    ``forecast_layout``); the latter is flattened to hourly valid time per file. Times that
+    appear in two files (e.g. a month's last hour repeated as the next month's first) are kept
+    once, and the result is sorted by time.
+    """
+    cfg = cfg or get_config()
+    parts = []
+    for p in paths:
+        ds = normalize(xr.open_dataset(p, chunks=chunks or {}), cfg)
+        if forecast_layout.is_forecast_layout(ds):
+            ds = forecast_layout.flatten(ds, var, cfg)
+        parts.append(_pick(ds, var, p))
+    if not parts:
+        raise FileNotFoundError(f"no files given for {var!r}")
+    if len(parts) == 1 or "time" not in parts[0].dims:
+        da = parts[0]
+    else:
+        da = xr.concat(parts, dim="time", coords="minimal",
+                       compat="override", join="override", combine_attrs="drop_conflicts")
+    if "time" in da.dims:
+        da = da.drop_duplicates("time", keep="first").sortby("time")
     return da

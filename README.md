@@ -43,7 +43,7 @@ $FD_DATA_ROOT/
   era5/
     pl_daily/{var}/era5_pl_{var}_00z_{yyyy}{mm}.nc        # pressure levels, 00 UTC daily, monthly files
     sl_hourly/{var}/era5_sfc_{var}_all_{yyyy}{mm}.nc      # single levels, hourly, monthly files
-    invariant/era5_invariant.nc                           # z (orography), lsm
+    invariant/era5_invariant_{var}.nc                     # z (orography), lsm: one file each
   era5_land/hourly/{var}/era5land_hourly_{var}_{yyyy}{mm}.nc   # deferred
   indices/{name}.txt                                      # bsiso, omi, nino34, pna, nao
   processed/era5/sl_daily/{var}/era5_sl_daily_{var}_{yyyy}.nc  # made by data.preprocess
@@ -78,8 +78,16 @@ from fd_synoptic.data.preprocess import pl_vorticity_divergence
 pl_vorticity_divergence(2012)          # levels from config levels.vort_div
 ```
 
-Accumulated variables (`accumulated_variables` in config) are aggregated 01 UTC..00 UTC(+1),
-so Dec 31 needs the next year's January file.
+Accumulated variables (`accumulated_variables` in config) are aggregated 01 UTC..00 UTC(+1).
+To build a year, the previous December and next January files are read too if present, and
+only complete days (24 hourly stamps) are written; incomplete edge days are left out, not NaN.
+
+**Mixed sources.** Each surface file is checked on reading. Files in NCAR RDA forecast layout
+(`forecast_initial_time` x `forecast_hour`, months running 06 UTC to 06 UTC) are flattened to
+hourly valid time; other files are read as they are, so variables can come from different
+sources. Whether RDA values are one-hour amounts or running totals since the forecast start is
+detected per file (`forecast_layout.accumulation: auto`) and recorded in the
+`forecast_accumulation` attribute; force it per variable with `forecast_layout.per_variable`.
 
 Write exponents with a sign in YAML (`6.371e+6`, not `6.371e6`); PyYAML reads the latter as a
 string. A test guards the constants block.
@@ -88,7 +96,7 @@ string. A test guards the constants block.
 
 | Package | Tier | Contents | Status |
 | --- | --- | --- | --- |
-| `data/` | 0 | `catalog` (file lookup), `inputs` + `gridcheck` (input checker), `preprocess` (hourly → daily surface), `io` (open + normalize CDS files), `units` (accumulations, signs, OLR, ERA5-Land de-accumulation), `climatology` (harmonic climatology, anomalies, detrend, running basic state), `filters` (Lanczos), `masking` | implemented, tested |
+| `data/` | 0 | `catalog` (file lookup), `inputs` + `gridcheck` (input checker), `preprocess` (hourly → daily surface), `io` (open + normalize CDS files), `forecast_layout` (NCAR RDA init x lead files → hourly), `units` (accumulations, signs, OLR, ERA5-Land de-accumulation), `climatology` (harmonic climatology, anomalies, detrend, running basic state), `filters` (Lanczos), `masking` | implemented, tested |
 | `derived/` | 1 | implemented, tested: `kinematics` (d/dx, d/dy, vorticity, divergence, f), `streamfunction` (psi/chi, Helmholtz split), `spharm` (windspharm adapter); stubs: thickness, static stability, VPD, IVT, FAO-56 E0 | stubs |
 | `waves/` | 2 | Hovmöller, RWP envelope, Takaya–Nakamura flux, Ks, ridge index/episodes, Rossby wave source | stubs |
 | `budgets/` | 3 | 1000–500 hPa heat budget (Q1 residual), column moisture budget, E-vectors | stubs |

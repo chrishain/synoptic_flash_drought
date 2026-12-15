@@ -32,7 +32,7 @@ data_layout:
     frequency: hourly
     file_period: month
   era5_invariant:
-    template: "era5/invariant/era5_invariant.nc"
+    template: "era5/invariant/era5_invariant_{var}.nc"
     file_period: none
   indices:                       # BSISO/OMI/Nino3.4/PNA/NAO text files (non-ERA5)
     template: "indices/{var}.txt"
@@ -97,6 +97,17 @@ inputs:
 # ERA5 single-level variables that are accumulations (per hour, stamped at end of hour).
 # Daily aggregation sums these over 01 UTC..00 UTC(+1); everything else is averaged.
 accumulated_variables: [tp, e, slhf, sshf, ssr, str, ssrd, ttr, pev, ro]
+
+# Files in forecast layout (NCAR RDA ds633.0 e5.oper.fc.sfc.*: forecast_initial_time x
+# forecast_hour, months running 06 UTC to 06 UTC) are detected per file and flattened to
+# hourly valid time; other files pass through. See fd_synoptic/data/forecast_layout.py.
+forecast_layout:
+  accumulation: auto             # auto | hourly | since_init (running total from init)
+  per_variable: {}               # overrides, e.g. {tp: since_init}; key = pipeline var name
+  detect_pairs: 8                # back-to-back forecasts read to detect the convention
+  detect_points_per_dim: 40      # grid thinned to about this many points per dim
+  detect_ratio_hourly_max: 3.0   # sum|last hour| / sum|next first hour| <= this -> hourly
+  detect_ratio_running_min: 6.0  # >= this -> since_init; in between -> error, set per_variable
 
 periods:
   pilot: ["2010-01-01", "2013-12-31"]

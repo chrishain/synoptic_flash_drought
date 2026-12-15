@@ -1,12 +1,16 @@
 """Hourly ERA5 single levels -> daily files (``era5_sl_daily``).
 
 Instantaneous fields: mean of 00..23 UTC.
-Accumulated fields (config ``accumulated_variables``): ERA5 stamps each hourly
-accumulation at the end of its hour, so day D is 01 UTC of D through 00 UTC of D+1.
-Dec 31 therefore needs the first hour of the next year's January file; without it Dec 31
-is NaN. Likewise the last day of any month whose following month is missing is NaN
-(e.g. 30 June when only the June file exists). Partial years are fine: the yearly output
-file holds whichever months exist.
+Accumulated fields (config ``accumulated_variables``): each hourly accumulation is stamped
+at the end of its hour, so day D is 01 UTC of D through 00 UTC of D+1.
+
+Monthly files need not start at 00 UTC on the 1st. NCAR RDA forecast files run 06 UTC to
+06 UTC and are flattened to hourly valid time on reading (``forecast_layout``). To build a
+year, the previous December and next January files are read too if they exist, and **only
+complete days (all 24 hours present) are written**. A day missing hours at the ends of the
+available data is left out rather than written as NaN: with only the June file, CDS-style
+data give 1-29 June for accumulations (30 June needs 1 July 00 UTC), and RDA-style data give
+2-30 June (1 June needs 01-06 UTC from the May file).
 
 Accumulated daily values are stored as the **mean per-hour accumulation** (daily total /
 24, same units as the hourly field). That matches the CDS daily-statistics convention, so
@@ -18,33 +22,39 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import xarray as xr
 
 from fd_synoptic.config import get_config
 from fd_synoptic.data import catalog
-from fd_synoptic.data.io import normalize
 
 
-def _open(paths: list[Path], var: str, cfg) -> xr.DataArray:
-    ds = xr.open_mfdataset([str(p) for p in paths], combine="by_coords",
-                           data_vars="minimal", coords="minimal", compat="override")
-    ds = normalize(ds, cfg)
-    if var not in ds and len(ds.data_vars) == 1:
-        ds = ds.rename({next(iter(ds.data_vars)): var})
-    return ds[var]
+def _day_labels(time: np.ndarray, accumulated: bool) -> pd.DatetimeIndex:
+    t = pd.DatetimeIndex(time)
+    if accumulated:
+        t = t - pd.Timedelta("1h")
+    return t.floor("D")
 
 
 def hourly_to_daily(da: xr.DataArray, accumulated: bool) -> xr.DataArray:
-    """Daily values from hourly ERA5 single-level data (see module docstring)."""
+    """Daily values from hourly data; only days with all 24 hourly time stamps are kept.
+
+    A missing value at a grid point within a complete day gives NaN at that point.
+    """
+    t = pd.DatetimeIndex(da.time.values)
+    if not (t == t.floor("h")).all():
+        raise ValueError("hourly data must be stamped on the hour")
+    days = _day_labels(da.time.values, accumulated)
+    counts = pd.Series(1, index=days).groupby(level=0).size()
+    complete = counts.index[counts == 24]
     if accumulated:
         shifted = da.assign_coords(time=da.time.values - np.timedelta64(1, "h"))
-        out = shifted.resample(time="1D").sum(min_count=24) / 24.0
+        out = shifted.resample(time="1D").sum(skipna=False) / 24.0
         how = "mean per-hour accumulation over 01 UTC..00 UTC(+1)"
     else:
-        out = da.resample(time="1D").mean()
-        counts = da.resample(time="1D").count()
-        out = out.where(counts == 24)
+        out = da.resample(time="1D").mean(skipna=False)
         how = "mean of 00..23 UTC"
+    out = out.sel(time=out.time.isin(complete.values))
     out.attrs.update(da.attrs, daily_aggregation=how)
     return out
 
@@ -60,16 +70,14 @@ def surface_to_daily(var: str, year: int, overwrite: bool = False, cfg=None) -> 
              if p.exists()]
     if not paths:
         raise FileNotFoundError(f"no hourly {var} files for {year} under {catalog.data_root(cfg)}")
-    if accumulated:
-        nxt = catalog.path_for("era5_sl_hourly", var, year + 1, 1, cfg=cfg)
-        if nxt.exists():
-            paths.append(nxt)
-    da = _open(paths, var, cfg)
-    if accumulated:
-        da = da.sel(time=slice(f"{year}-01-01T01:00", f"{year + 1}-01-01T00:00"))
-    first_day = da.time.values[0].astype("datetime64[D]")
+    before = catalog.path_for("era5_sl_hourly", var, year - 1, 12, cfg=cfg)
+    after = catalog.path_for("era5_sl_hourly", var, year + 1, 1, cfg=cfg)
+    paths = ([before] if before.exists() else []) + paths + ([after] if after.exists() else [])
+    da = catalog.open_files(paths, var, cfg=cfg)
+    da = da.sel(time=slice(f"{year}-01-01T00:00", f"{year + 1}-01-01T00:00"))
     daily = hourly_to_daily(da, accumulated).sel(time=str(year))
-    daily = daily.sel(time=slice(first_day, None))   # drop the stub day before the first file
+    if daily.sizes["time"] == 0:
+        raise ValueError(f"no complete days of {var} in {year}")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_suffix(".nc.tmp")
     daily.to_dataset(name=var).to_netcdf(

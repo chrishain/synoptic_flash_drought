@@ -33,7 +33,7 @@ def test_paths_follow_templates(cfg, tmp_path):
     assert p == tmp_path / "era5/pl_daily/z/era5_pl_z_00z_201206.nc"
     p = catalog.path_for("era5_sl_hourly", "t2m", 2012, 6, cfg=cfg)
     assert p == tmp_path / "era5/sl_hourly/t2m/era5_sfc_t2m_all_201206.nc"
-    assert catalog.path_for("era5_invariant", cfg=cfg).name == "era5_invariant.nc"
+    assert catalog.path_for("era5_invariant", "lsm", cfg=cfg) == tmp_path / "era5/invariant/era5_invariant_lsm.nc"
     with pytest.raises(ValueError):
         catalog.path_for("era5_sl_hourly", "t2m", 2012, cfg=cfg)
     with pytest.raises(FileNotFoundError, match="missing"):
@@ -83,8 +83,9 @@ def test_surface_to_daily_accumulated_without_next_january(cfg):
     for m in range(1, 13):
         write_hourly(cfg, "tp", 2011, m, lambda t: np.ones(t.size))
     da = xr.open_dataset(preprocess.surface_to_daily("tp", 2011, cfg=cfg))["tp"]
-    assert np.isnan(da.sel(time="2011-12-31")).all()
-    assert np.allclose(da.sel(time="2011-12-30"), 1.0)
+    assert da.sizes["time"] == 364                          # 31 Dec needs 1 Jan 00 UTC: left out
+    assert str(da.time.values[-1])[:10] == "2011-12-30"
+    assert np.allclose(da, 1.0)
 
 
 def test_surface_to_daily_single_month(cfg):
@@ -92,9 +93,9 @@ def test_surface_to_daily_single_month(cfg):
     write_hourly(cfg, "t2m", 2012, 6, lambda t: np.full(t.size, 290.0))
     tp = xr.open_dataset(preprocess.surface_to_daily("tp", 2012, cfg=cfg))["tp"]
     t2m = xr.open_dataset(preprocess.surface_to_daily("t2m", 2012, cfg=cfg))["t2m"]
-    assert str(tp.time.values[0])[:10] == "2012-06-01" and tp.sizes["time"] == 30
-    assert np.allclose(tp.sel(time=slice("2012-06-01", "2012-06-29")), 1.0)
-    assert np.isnan(tp.sel(time="2012-06-30")).all()        # needs 1 July 00 UTC
+    assert str(tp.time.values[0])[:10] == "2012-06-01" and tp.sizes["time"] == 29
+    assert str(tp.time.values[-1])[:10] == "2012-06-29"     # 30 June needs 1 July 00 UTC
+    assert np.allclose(tp, 1.0)
     assert t2m.sizes["time"] == 30 and np.allclose(t2m, 290.0)
 
 
