@@ -1,0 +1,181 @@
+# fd_synoptic default configuration.
+# Override any key in config/local.yaml (git-ignored), e.g. data paths on this machine.
+# Every physical constant, threshold, region box and filter setting lives here: nothing hard-coded.
+# Values marked PLACEHOLDER are open decisions in the build plan and need sign-off.
+
+paths:
+  # Single data root per machine. The FD_DATA_ROOT environment variable overrides this,
+  # or set it in config/local.yaml. Relative paths resolve against the repo root.
+  data_root: data
+
+# File layout under data_root. Templates use {var} (CDS short name), {yyyy}, {mm}.
+# One variable per file. Grid/domain is recorded in the file, not the name.
+data_layout:
+  era5_pl_daily:                 # downloaded as daily means (CDS daily statistics)
+    template: "era5/pl_daily/{var}/era5_pl_daily_{var}_{yyyy}.nc"
+    frequency: daily
+    file_period: year
+  era5_pl_daily_derived:         # vo, d computed from u, v by fd_synoptic.data.preprocess
+    template: "processed/era5/pl_daily/{var}/era5_pl_daily_{var}_{yyyy}.nc"
+    frequency: daily
+    file_period: year
+  era5_sl_hourly:                # downloaded hourly
+    template: "era5/sl_hourly/{var}/era5_sl_hourly_{var}_{yyyy}{mm}.nc"
+    frequency: hourly
+    file_period: month
+  era5_sl_daily:                 # produced by fd_synoptic.data.preprocess from era5_sl_hourly
+    template: "processed/era5/sl_daily/{var}/era5_sl_daily_{var}_{yyyy}.nc"
+    frequency: daily
+    file_period: year
+  era5land_hourly:               # deferred (land side), layout fixed now
+    template: "era5_land/hourly/{var}/era5land_hourly_{var}_{yyyy}{mm}.nc"
+    frequency: hourly
+    file_period: month
+  era5_invariant:
+    template: "era5/invariant/era5_invariant.nc"
+    file_period: none
+  indices:                       # BSISO/OMI/Nino3.4/PNA/NAO text files (non-ERA5)
+    template: "indices/{var}.txt"
+    file_period: none
+
+# Inputs the atmospheric diagnostics need (inventory/land inputs deferred).
+# `python -m fd_synoptic.data.inputs` lists them, creates the folders and reports what exists.
+# levels: hPa; "all" = the 37 ERA5 levels. domain: global unless noted.
+inputs:
+  era5_pl_daily:
+    u: {levels: all, use: "Hovmoller, Ks, T-N flux, RWS, heat-budget advection, shear, steering"}
+    v: {levels: all, use: "Hovmoller, RWP envelope, T-N flux, heat-budget advection"}
+    z: {levels: all, use: "Z500 ridge index, thickness, T-N flux, Bermuda High (850)"}
+    t: {levels: all, use: "Heat budget, thickness, static stability"}
+    w: {levels: all, use: "omega500 subsidence, adiabatic term of heat budget"}
+    q: {levels: "1000-300", use: "Moisture checks, budget"}
+  era5_sl_hourly:
+    t2m: {use: "VPD, FAO-56 E0, composites"}
+    d2m: {use: "VPD, FAO-56 E0"}
+    u10: {use: "FAO-56 E0 wind"}
+    v10: {use: "FAO-56 E0 wind"}
+    sp: {use: "Below-ground masking, FAO-56 psychrometric constant"}
+    msl: {use: "Bermuda High index"}
+    tp: {use: "Precipitation, moisture budget"}
+    e: {use: "Moisture budget (E)"}
+    slhf: {use: "Q1 check, composites"}
+    sshf: {use: "Q1 check, composites"}
+    ssr: {use: "Net radiation (FAO-56)"}
+    str: {use: "Net radiation (FAO-56)"}
+    ssrd: {use: "Cloud/clear-sky diagnostics"}
+    ttr: {use: "OLR"}
+    blh: {use: "Q1 check"}
+    tcwv: {use: "Moisture budget storage"}
+    viwvd: {use: "Column moisture-flux divergence"}
+    viwve: {use: "IVT (eastward)"}
+    viwvn: {use: "IVT (northward)"}
+  era5_invariant:
+    z: {use: "Surface geopotential (orography)"}
+    lsm: {use: "Land-sea mask"}
+  indices:
+    bsiso: {use: "BSISO1/2 daily PCs/phase (APDRC)"}
+    omi: {use: "OMI daily PCs (NOAA PSL)"}
+    rmm: {use: "RMM daily (reference only)"}
+    nino34: {use: "ENSO state"}
+    pna: {use: "PNA daily or monthly"}
+    nao: {use: "NAO daily or monthly"}
+
+# ERA5 single-level variables that are accumulations (per hour, stamped at end of hour).
+# Daily aggregation sums these over 01 UTC..00 UTC(+1); everything else is averaged.
+accumulated_variables: [tp, e, slhf, sshf, ssr, str, ssrd, ttr, pev, ro]
+
+periods:
+  pilot: ["2010-01-01", "2013-12-31"]
+  climatology: ["1991-01-01", "2020-12-31"]
+  full: ["1979-01-01", "2025-12-31"]
+
+seasons:
+  warm: [4, 5, 6, 7, 8, 9]
+  early: [4, 5, 6]
+  late: [7, 8, 9]
+  southeast_extended: [4, 5, 6, 7, 8, 9, 10, 11]
+
+# Coordinate conventions applied by fd_synoptic.data.io.normalize
+grid:
+  lon_convention: "0_360"     # circulation domains cross the dateline (150E-20W)
+  lat_ascending: true
+  dims: {time: time, level: level, lat: lat, lon: lon}
+
+# Boxes: lat [south, north], lon [west, east] in degrees east (0-360 or -180-180 both accepted).
+domains:
+  circulation: {lat: [0, 80], lon: [0, 360]}
+  budget: {lat: [10, 70], lon: [150, 340]}          # heat/moisture budget subdomain
+  typing: {lat: [20, 70], lon: [150, 330]}          # SOM/k-means on psi250 anomalies
+  hovmoller_band: {lat: [35, 55]}
+  mdr: {lat: [10, 20], lon: [275, 345]}             # Atlantic main development region (85W-15W)
+
+regions:                                            # PLACEHOLDER sub-region boundaries
+  plains: {lat: [35, 49], lon: [256, 265], name: "Northern/Central Plains"}
+  midwest: {lat: [37, 49], lon: [265, 280], name: "Midwest"}
+  southeast: {lat: [25, 37], lon: [265, 285], name: "Southeast"}
+
+climatology:
+  n_harmonics: 3            # plan: first 3-4 harmonics
+  detrend: true
+  basic_state_window: 31    # days, running climatology for Takaya-Nakamura basic state
+  ks_mean_window: 30        # days, mean U250 for stationary wavenumber
+
+filters:
+  lanczos_window: 61        # number of weights (odd); loses (window-1)/2 days at each end
+  lowpass_cutoff_days: 10   # wave diagnostics
+  highpass_cutoff_days: 8   # eddy (E-vector) diagnostics
+
+derived:
+  kinematics_method: auto     # vorticity/divergence: auto | spectral | fd (auto = spectral on global grids)
+  spectral_truncation: null   # triangular truncation for psi/chi/Helmholtz (null = none)
+  legfunc: stored             # windspharm Legendre functions: stored (fast) | computed (less memory)
+
+levels:
+  upper: [200, 250]
+  mid: 500
+  low: 850
+  thickness: [1000, 500]
+  vort_div: [200, 250]      # levels for vo/d computed from u, v (Rossby wave source, psi/chi)
+  steering: [850, 200]
+  shear: [850, 200]
+
+waves:
+  hovmoller_level: 250
+  rwp_wavenumbers: [4, 15]          # Zimin et al. 2003 band, PLACEHOLDER
+  ks_mask_u_min: 0.0                # m/s; Ks undefined where U <= this
+  ridge_drift_max_deg_per_day: 5.0  # phase-locked criterion
+  ridge_index:
+    box: {lat: [35, 50], lon: [250, 270]}   # PLACEHOLDER, Z500 box just upstream of region
+    level: 500
+    threshold_sd: 1.0
+    min_duration_days: 5
+
+pilot_case:
+  name: "2012 central US"
+  day0: "2012-06-01"        # PLACEHOLDER until the inventory supplies onset dates
+  region: midwest
+  lags: [-30, 30]
+
+southeast:
+  bermuda_high_contour_gpm: 1560    # 850 hPa western-ridge contour (Li et al. 2011)
+
+constants:
+  earth_radius: 6.371e+6      # m
+  omega: 7.292e-5             # s-1
+  g: 9.80665                  # m s-2
+  r_dry: 287.04               # J kg-1 K-1
+  cp_dry: 1004.64             # J kg-1 K-1
+  kappa: 0.2857               # R/cp
+  lv: 2.501e+6                # J kg-1
+  p0: 100000.0                # Pa, reference pressure for potential temperature
+  rho_water: 1000.0           # kg m-3
+  stefan_boltzmann: 5.670374e-8
+  fao56:
+    albedo: 0.23
+    cn: 900                   # daily reference grass
+    cd: 0.34
+    z_wind: 10.0              # m, ERA5 wind height
+    soil_heat_flux_daily: 0.0
+
+compute:
+  chunks: {time: 365, lat: -1, lon: -1}

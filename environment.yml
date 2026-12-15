@@ -1,0 +1,23 @@
+name: fd_synoptic
+channels: [conda-forge]
+dependencies:
+  - python>=3.11
+  - numpy
+  - scipy
+  - pandas
+  - xarray
+  - dask
+  - netcdf4
+  - h5netcdf
+  - zarr
+  - pyyaml
+  - pyarrow
+  - xeofs
+  - scikit-learn
+  - matplotlib
+  - cartopy
+  - pytest
+  - windspharm     # streamfunction / velocity potential (Tier 1); not yet in the existing env
+  - pip
+  - pip:
+      - minisom

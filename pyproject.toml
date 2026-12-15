@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fd_synoptic"
+version = "0.1.0"
+description = "Flash drought synoptic climatology: ERA5 atmospheric-driver diagnostics"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy", "scipy", "pandas", "xarray", "dask", "netCDF4", "h5netcdf",
+  "zarr", "pyyaml", "pyarrow", "xeofs", "minisom", "scikit-learn",
+  "matplotlib", "cartopy",
+]
+
+[project.optional-dependencies]
+spharm = ["windspharm"]
+test = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["fd_synoptic*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

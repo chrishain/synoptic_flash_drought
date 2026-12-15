@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+config/local.yaml
+.ipynb_checkpoints/
+*.egg-info/
+*.nc
+*.dat
+*.tif
