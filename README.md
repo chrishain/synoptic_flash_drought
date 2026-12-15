@@ -41,8 +41,8 @@ Code finds files only through `fd_synoptic.data.catalog` using the templates in
 ```
 $FD_DATA_ROOT/
   era5/
-    pl_daily/{var}/era5_pl_daily_{var}_{yyyy}.nc          # pressure levels, downloaded as daily means
-    sl_hourly/{var}/era5_sl_hourly_{var}_{yyyy}{mm}.nc    # single levels, downloaded hourly
+    pl_daily/{var}/era5_pl_{var}_00z_{yyyy}{mm}.nc        # pressure levels, 00 UTC daily, monthly files
+    sl_hourly/{var}/era5_sfc_{var}_all_{yyyy}{mm}.nc      # single levels, hourly, monthly files
     invariant/era5_invariant.nc                           # z (orography), lsm
   era5_land/hourly/{var}/era5land_hourly_{var}_{yyyy}{mm}.nc   # deferred
   indices/{name}.txt                                      # bsiso, omi, nino34, pna, nao
@@ -102,7 +102,14 @@ string. A test guards the constants block.
   both the old and new CDS netCDF layouts.
 * ERA5 accumulations are per hour and downward-positive; the daily single-level files store
   the mean per-hour accumulation.
-* Pressure-level data are daily means only, so the heat budget is a daily-mean budget: its
-  Q1 residual also holds sub-daily eddy terms and the diurnal cycle.
+* Pressure-level data are **00 UTC snapshots** (one per day; about 7 pm CDT over the central
+  US). Single-level data are daily means of 24 hourly values. Both are stamped 00 UTC of
+  day D, but the snapshot is the *start* of that UTC day while the daily mean covers all of
+  it.
+* Wave diagnostics (Hovmöller, RWP envelope, T–N flux, Ks, ridge index) use low-pass-filtered
+  fields, so a once-daily snapshot is adequate for them.
+* The heat budget built from snapshots uses 00 UTC advection/subsidence terms and a
+  day-to-day tendency; its Q1 residual includes the evening-sampling mismatch as well as
+  diabatic heating and analysis increments. ω500 composites are evening values.
 * ERA5-Land accumulates from 00 UTC: use `units.era5land_daily_total`, never a sum or mean.
 * Every function takes and returns xarray objects with `units` in attrs.

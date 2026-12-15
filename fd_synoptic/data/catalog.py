@@ -3,7 +3,7 @@
 Code never builds a data path by hand: it asks the catalog for (product, var, years).
 The data root comes from ``FD_DATA_ROOT`` or ``paths.data_root`` (see config.py).
 
->>> paths = files("era5_pl_daily", "z", years=range(2010, 2014))
+>>> paths = files("era5_pl_daily", "z", years=[2012], months=[6, 7])
 >>> da = open_variable("era5_sl_hourly", "t2m", years=[2012], months=[6, 7])
 """
 
@@ -83,12 +83,20 @@ def open_variable(product: str, var: str, years: Iterable[int] | None = None,
     """Open one variable lazily as a normalized DataArray.
 
     For yearly files, ``months`` subsets after opening; for monthly files it limits which
-    files are read.
+    files are read. With monthly files and ``months=None``, whichever months exist for the
+    given years are used (so a partial year works); naming months explicitly requires all
+    of them.
     """
     cfg = cfg or get_config()
     period = _layout(product, cfg).get("file_period", "none")
-    file_months = months if period == "month" else None
-    paths = files(product, var, years, file_months, cfg=cfg)
+    if period == "month" and months is None:
+        paths = [p for p in files(product, var, years, must_exist=False, cfg=cfg) if p.exists()]
+        if not paths:
+            raise FileNotFoundError(f"no {product} files for {var!r} in years {list(years)} "
+                                    f"under {data_root(cfg)}")
+    else:
+        file_months = months if period == "month" else None
+        paths = files(product, var, years, file_months, cfg=cfg)
     ds = xr.open_mfdataset([str(p) for p in paths], combine="by_coords", chunks=chunks or {},
                            data_vars="minimal", coords="minimal", compat="override")
     ds = normalize(ds, cfg)

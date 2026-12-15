@@ -29,15 +29,17 @@ def write_hourly(cfg, var, year, month, func, cds_names=True):
 
 
 def test_paths_follow_templates(cfg, tmp_path):
-    p = catalog.path_for("era5_pl_daily", "z", 2012, cfg=cfg)
-    assert p == tmp_path / "era5/pl_daily/z/era5_pl_daily_z_2012.nc"
+    p = catalog.path_for("era5_pl_daily", "z", 2012, 6, cfg=cfg)
+    assert p == tmp_path / "era5/pl_daily/z/era5_pl_z_00z_201206.nc"
     p = catalog.path_for("era5_sl_hourly", "t2m", 2012, 6, cfg=cfg)
-    assert p == tmp_path / "era5/sl_hourly/t2m/era5_sl_hourly_t2m_201206.nc"
+    assert p == tmp_path / "era5/sl_hourly/t2m/era5_sfc_t2m_all_201206.nc"
     assert catalog.path_for("era5_invariant", cfg=cfg).name == "era5_invariant.nc"
     with pytest.raises(ValueError):
         catalog.path_for("era5_sl_hourly", "t2m", 2012, cfg=cfg)
     with pytest.raises(FileNotFoundError, match="missing"):
-        catalog.files("era5_pl_daily", "z", [2012], cfg=cfg)
+        catalog.files("era5_pl_daily", "z", [2012], [6], cfg=cfg)
+    with pytest.raises(FileNotFoundError, match="no era5_pl_daily files"):
+        catalog.open_variable("era5_pl_daily", "z", [2012], cfg=cfg)
 
 
 def test_env_var_sets_data_root(monkeypatch, tmp_path):

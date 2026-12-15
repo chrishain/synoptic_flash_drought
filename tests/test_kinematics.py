@@ -94,7 +94,7 @@ def test_preprocess_writes_vo_d(tmp_path):
         ds = xr.Dataset({name: (("valid_time", "pressure_level", "latitude", "longitude"), data)},
                         coords={"valid_time": t, "pressure_level": levels,
                                 "latitude": lats, "longitude": lons})
-        p = catalog.path_for("era5_pl_daily", name, 2012, cfg=cfg)
+        p = catalog.path_for("era5_pl_daily", name, 2012, 6, cfg=cfg)
         p.parent.mkdir(parents=True, exist_ok=True)
         ds.to_netcdf(p)
     vo_path, d_path = preprocess.pl_vorticity_divergence(2012, method="fd", cfg=cfg)

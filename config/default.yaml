@@ -11,16 +11,16 @@ paths:
 # File layout under data_root. Templates use {var} (CDS short name), {yyyy}, {mm}.
 # One variable per file. Grid/domain is recorded in the file, not the name.
 data_layout:
-  era5_pl_daily:                 # downloaded as daily means (CDS daily statistics)
-    template: "era5/pl_daily/{var}/era5_pl_daily_{var}_{yyyy}.nc"
+  era5_pl_daily:                 # pressure levels: 00 UTC SNAPSHOTS (not daily means), monthly files
+    template: "era5/pl_daily/{var}/era5_pl_{var}_00z_{yyyy}{mm}.nc"
     frequency: daily
-    file_period: year
+    file_period: month
   era5_pl_daily_derived:         # vo, d computed from u, v by fd_synoptic.data.preprocess
     template: "processed/era5/pl_daily/{var}/era5_pl_daily_{var}_{yyyy}.nc"
     frequency: daily
     file_period: year
   era5_sl_hourly:                # downloaded hourly
-    template: "era5/sl_hourly/{var}/era5_sl_hourly_{var}_{yyyy}{mm}.nc"
+    template: "era5/sl_hourly/{var}/era5_sfc_{var}_all_{yyyy}{mm}.nc"
     frequency: hourly
     file_period: month
   era5_sl_daily:                 # produced by fd_synoptic.data.preprocess from era5_sl_hourly

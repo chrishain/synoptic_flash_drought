@@ -82,9 +82,10 @@ def pl_vorticity_divergence(year: int, levels=None, overwrite: bool = False,
                             method: str | None = None, cfg=None) -> list[Path]:
     """Compute vo and d from daily u, v and write ``era5_pl_daily_derived`` files.
 
-    Vorticity and divergence are linear in (u, v), so computing them from daily-mean winds
-    equals the daily mean of the hourly fields (up to discretisation). ``method`` defaults to
-    config ``derived.kinematics_method`` (auto: spectral on global grids).
+    Reads whichever monthly u/v files exist for ``year``; the output is one yearly file.
+
+    The inputs are 00 UTC snapshots, so vo and d are 00 UTC snapshots too (same time stamps).
+    ``method`` defaults to config ``derived.kinematics_method`` (auto: spectral on global grids).
     """
     from fd_synoptic.derived.kinematics import vorticity_divergence
 

@@ -132,7 +132,7 @@ def test_preprocess_spectral_default(tmp_path):
     for name in ("u", "v"):
         da = f[name].expand_dims(valid_time=t, pressure_level=levels).sortby("lat", ascending=False)
         da = da.rename(lat="latitude", lon="longitude").rename(name)
-        p = catalog.path_for("era5_pl_daily", name, 2012, cfg=cfg)
+        p = catalog.path_for("era5_pl_daily", name, 2012, 6, cfg=cfg)
         p.parent.mkdir(parents=True, exist_ok=True)
         da.to_dataset().to_netcdf(p)
     vo_path, d_path = preprocess.pl_vorticity_divergence(2012, cfg=cfg)
