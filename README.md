@@ -50,6 +50,16 @@ $FD_DATA_ROOT/
   processed/era5/pl_daily/{vo,d}/era5_pl_daily_{var}_{yyyy}.nc # vorticity/divergence from u, v
 ```
 
+Check what is present and whether the grids are usable:
+
+```bash
+python -m fd_synoptic.data.inputs            # presence + grid check (add --strict to fail on errors)
+```
+
+Domains may differ between inputs (e.g. Northern Hemisphere vs global), but grid spacing
+must match everywhere. u and v at 200/250 hPa must be global (psi/chi, divergent wind,
+Rossby wave source). Requirements are in config `inputs` and `grid_check`.
+
 Make the daily single-level files from the hourly ones:
 
 ```python
@@ -78,7 +88,7 @@ string. A test guards the constants block.
 
 | Package | Tier | Contents | Status |
 | --- | --- | --- | --- |
-| `data/` | 0 | `catalog` (file lookup), `preprocess` (hourly → daily surface), `io` (open + normalize CDS files), `units` (accumulations, signs, OLR, ERA5-Land de-accumulation), `climatology` (harmonic climatology, anomalies, detrend, running basic state), `filters` (Lanczos), `masking` | implemented, tested |
+| `data/` | 0 | `catalog` (file lookup), `inputs` + `gridcheck` (input checker), `preprocess` (hourly → daily surface), `io` (open + normalize CDS files), `units` (accumulations, signs, OLR, ERA5-Land de-accumulation), `climatology` (harmonic climatology, anomalies, detrend, running basic state), `filters` (Lanczos), `masking` | implemented, tested |
 | `derived/` | 1 | implemented, tested: `kinematics` (d/dx, d/dy, vorticity, divergence, f), `streamfunction` (psi/chi, Helmholtz split), `spharm` (windspharm adapter); stubs: thickness, static stability, VPD, IVT, FAO-56 E0 | stubs |
 | `waves/` | 2 | Hovmöller, RWP envelope, Takaya–Nakamura flux, Ks, ridge index/episodes, Rossby wave source | stubs |
 | `budgets/` | 3 | 1000–500 hPa heat budget (Q1 residual), column moisture budget, E-vectors | stubs |

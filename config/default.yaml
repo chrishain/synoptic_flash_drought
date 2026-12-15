@@ -41,14 +41,28 @@ data_layout:
 # Inputs the atmospheric diagnostics need (inventory/land inputs deferred).
 # `python -m fd_synoptic.data.inputs` lists them, creates the folders and reports what exists.
 # levels: hPa; "all" = the 37 ERA5 levels. domain: global unless noted.
+pl_min_levels: &pl_min [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100]
+
+grid_check:
+  resolution: null           # expected grid spacing in degrees (null = use the most common one)
+  default_lat_min: -10       # warn if a file starts north of this (tropical signals at the equator)
+  tolerance_deg: 1.0e-4
+
+# Grid requirements checked by the same command (see `grid_check` below):
+#   min_levels: pressure levels that must be present (hPa)
+#   global_levels: levels that must be on a complete global grid (spherical harmonics)
+#   lat_min: recommended southern limit (warning only)
 inputs:
   era5_pl_daily:
-    u: {levels: all, use: "Hovmoller, Ks, T-N flux, RWS, heat-budget advection, shear, steering"}
-    v: {levels: all, use: "Hovmoller, RWP envelope, T-N flux, heat-budget advection"}
-    z: {levels: all, use: "Z500 ridge index, thickness, T-N flux, Bermuda High (850)"}
-    t: {levels: all, use: "Heat budget, thickness, static stability"}
-    w: {levels: all, use: "omega500 subsidence, adiabatic term of heat budget"}
-    q: {levels: "1000-300", use: "Moisture checks, budget"}
+    u: {levels: all, global_levels: [200, 250], min_levels: *pl_min,
+        use: "Hovmoller, Ks, T-N flux, RWS, heat-budget advection, shear, steering"}
+    v: {levels: all, global_levels: [200, 250], min_levels: *pl_min,
+        use: "Hovmoller, RWP envelope, T-N flux, heat-budget advection"}
+    z: {levels: all, min_levels: *pl_min, use: "Z500 ridge index, thickness, T-N flux, Bermuda High (850)"}
+    t: {levels: all, min_levels: *pl_min, use: "Heat budget, thickness, static stability"}
+    w: {levels: all, min_levels: *pl_min, use: "omega500 subsidence, adiabatic term of heat budget"}
+    q: {levels: "1000-300", min_levels: [1000, 925, 850, 700, 600, 500, 400, 300],
+        use: "Moisture checks, budget"}
   era5_sl_hourly:
     t2m: {use: "VPD, FAO-56 E0, composites"}
     d2m: {use: "VPD, FAO-56 E0"}
@@ -63,7 +77,7 @@ inputs:
     ssr: {use: "Net radiation (FAO-56)"}
     str: {use: "Net radiation (FAO-56)"}
     ssrd: {use: "Cloud/clear-sky diagnostics"}
-    ttr: {use: "OLR"}
+    ttr: {use: "OLR", lat_min: -30}
     blh: {use: "Q1 check"}
     tcwv: {use: "Moisture budget storage"}
     viwvd: {use: "Column moisture-flux divergence"}
